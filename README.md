@@ -42,24 +42,15 @@ cp .env.example .env
 # Edit .env with your AWS credentials and configuration
 ```
 
-### 3. Setup AWS Resources
+### 3. Setup AWS Resources (Manual)
 
-```bash
-python config/aws_setup.py
-```
-
-This will create:
+Create the following AWS resources manually:
 - S3 bucket with `received/` and `processed/` folders
 - DynamoDB table for storing extracted data
+- Lambda function using code from `lambda_functions/resume_extractor.py`
 - IAM roles and policies for Lambda function
 
-### 4. Deploy Lambda Function
-
-```bash
-python config/lambda_deployment.py
-```
-
-### 5. Run the Application
+### 4. Run the Application
 
 ```bash
 python app.py
@@ -220,6 +211,7 @@ For issues and questions:
 
 ## 🔮 Future Enhancements
 
+- [ ] Automated AWS resource setup
 - [ ] Batch processing support
 - [ ] Advanced search and filtering
 - [ ] Export to various formats (CSV, Excel)
