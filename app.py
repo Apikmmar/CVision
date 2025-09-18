@@ -6,23 +6,32 @@ from werkzeug.utils import secure_filename
 from datetime import datetime
 import uuid
 from dotenv import load_dotenv
+from processors.resume_extractor import process_resume_locally
 
 # Load environment variables
 load_dotenv()
 
 app = Flask(__name__)
+
+@app.template_filter('format_date')
+def format_date(date_string):
+    if not date_string:
+        return 'N/A'
+    try:
+        date_obj = datetime.fromisoformat(date_string.replace('Z', '+00:00'))
+        return date_obj.strftime('%d-%m-%Y')
+    except:
+        return date_string[:10] if len(date_string) >= 10 else date_string
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 
 # AWS Configuration
-AWS_REGION = os.getenv('AWS_REGION', 'us-east-1')
+AWS_REGION = os.getenv('AWS_REGION', 'ap-southeast-1')
 S3_BUCKET = os.getenv('S3_BUCKET', 'cvision-resumes')
 DYNAMODB_TABLE = os.getenv('DYNAMODB_TABLE', 'cvision-extracted-data')
-LAMBDA_FUNCTION = os.getenv('LAMBDA_FUNCTION', 'cvision-resume-extractor')
 
 # Initialize AWS clients
 s3_client = boto3.client('s3', region_name=AWS_REGION)
 dynamodb = boto3.resource('dynamodb', region_name=AWS_REGION)
-lambda_client = boto3.client('lambda', region_name=AWS_REGION)
 table = dynamodb.Table(DYNAMODB_TABLE)
 
 ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx', 'txt'}
@@ -45,36 +54,26 @@ def upload_resume():
     
     if file and allowed_file(file.filename):
         filename = secure_filename(file.filename)
-        file_id = str(uuid.uuid4())
-        s3_key = f"received/{file_id}_{filename}"
         
         try:
-            # Upload to S3
-            s3_client.upload_fileobj(
-                file,
-                S3_BUCKET,
-                s3_key,
-                ExtraArgs={'ContentType': file.content_type}
+            # Read file content
+            file_content = file.read()
+            
+            # Process resume locally
+            result = process_resume_locally(
+                file_content, 
+                filename, 
+                S3_BUCKET, 
+                DYNAMODB_TABLE
             )
             
-            # Trigger Lambda function
-            payload = {
-                'bucket': S3_BUCKET,
-                'key': s3_key,
-                'file_id': file_id,
-                'original_filename': filename
-            }
-            
-            lambda_client.invoke(
-                FunctionName=LAMBDA_FUNCTION,
-                InvocationType='Event',
-                Payload=json.dumps(payload)
-            )
-            
-            return jsonify({
-                'message': 'Resume uploaded successfully and processing started',
-                'file_id': file_id
-            })
+            if result['success']:
+                return jsonify({
+                    'message': result['message'],
+                    'resume_id': result['resume_id']
+                })
+            else:
+                return jsonify({'error': result['error']}), 500
             
         except Exception as e:
             return jsonify({'error': f'Upload failed: {str(e)}'}), 500
@@ -94,10 +93,10 @@ def dashboard():
     except Exception as e:
         return render_template('dashboard.html', resumes=[], error=str(e))
 
-@app.route('/api/resume/<file_id>')
-def get_resume_data(file_id):
+@app.route('/api/resume/<resume_id>')
+def get_resume_data(resume_id):
     try:
-        response = table.get_item(Key={'file_id': file_id})
+        response = table.get_item(Key={'resume_id': resume_id})
         if 'Item' in response:
             return jsonify(response['Item'])
         else:

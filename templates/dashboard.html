@@ -78,7 +78,7 @@
                                         <td>{{ resume.email or 'N/A' }}</td>
                                         <td>{{ resume.phone or 'N/A' }}</td>
                                         <td>{{ resume.location or 'N/A' }}</td>
-                                        <td>{{ resume.upload_date[:10] if resume.upload_date else 'N/A' }}</td>
+                                        <td>{{ resume.upload_date | format_date if resume.upload_date else 'N/A' }}</td>
                                         <td>
                                             {% if resume.processing_status == 'completed' %}
                                                 <span class="badge bg-success">Completed</span>
@@ -89,7 +89,7 @@
                                             {% endif %}
                                         </td>
                                         <td>
-                                            <button class="btn btn-sm btn-outline-primary" onclick="viewDetails('{{ resume.file_id }}')">
+                                            <button class="btn btn-sm btn-outline-primary" onclick="viewDetails('{{ resume.resume_id }}')">
                                                 <i class="fas fa-eye"></i> View
                                             </button>
                                         </td>
@@ -135,6 +135,15 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        function formatDate(dateString) {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            const day = String(date.getDate()).padStart(2, '0');
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const year = date.getFullYear();
+            return `${day}-${month}-${year}`;
+        }
+        
         function viewDetails(fileId) {
             const modal = new bootstrap.Modal(document.getElementById('resumeModal'));
             const detailsDiv = document.getElementById('resumeDetails');
@@ -150,7 +159,12 @@
             modal.show();
             
             fetch(`/api/resume/${fileId}`)
-                .then(response => response.json())
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    return response.json();
+                })
                 .then(data => {
                     if (data.error) {
                         detailsDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
@@ -169,7 +183,7 @@
                             <div class="col-md-6">
                                 <h6><i class="fas fa-info-circle me-2"></i>File Information</h6>
                                 <p><strong>Filename:</strong> ${data.original_filename}</p>
-                                <p><strong>Upload Date:</strong> ${data.upload_date ? data.upload_date.split('T')[0] : 'N/A'}</p>
+                                <p><strong>Upload Date:</strong> ${formatDate(data.upload_date)}</p>
                                 <p><strong>Status:</strong> 
                                     <span class="badge bg-${data.processing_status === 'completed' ? 'success' : data.processing_status === 'failed' ? 'danger' : 'warning'}">
                                         ${data.processing_status}

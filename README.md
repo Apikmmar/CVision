@@ -14,9 +14,9 @@ CVision is a sophisticated resume extraction webapp that leverages AWS services 
 ## 🏗️ Architecture
 
 ```
-User Upload → S3 (received/) → Lambda Function → Bedrock AI → DynamoDB → S3 (processed/)
-                                     ↓
-                              Flask Web App ← Dashboard View
+User Upload → Flask App → Local Processing → Bedrock AI → S3 (processed/) + DynamoDB
+                              ↓
+                        Dashboard View
 ```
 
 ## 📋 Prerequisites
@@ -45,10 +45,9 @@ cp .env.example .env
 ### 3. Setup AWS Resources (Manual)
 
 Create the following AWS resources manually:
-- S3 bucket with `received/` and `processed/` folders
+- S3 bucket with `processed/` folder
 - DynamoDB table for storing extracted data
-- Lambda function using code from `lambda_functions/resume_extractor.py`
-- IAM roles and policies for Lambda function
+- IAM user with S3, DynamoDB, and Bedrock permissions
 
 ### 4. Run the Application
 
@@ -64,18 +63,15 @@ Visit `http://localhost:5000` to access CVision.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `AWS_REGION` | AWS region | `us-east-1` |
+| `AWS_REGION` | AWS region | `ap-southeast-1` |
 | `S3_BUCKET` | S3 bucket name | `cvision-resumes` |
 | `DYNAMODB_TABLE` | DynamoDB table name | `cvision-extracted-data` |
-| `LAMBDA_FUNCTION` | Lambda function name | `cvision-resume-extractor` |
 
 ### AWS Permissions Required
 
 - S3: Full access to your bucket
 - DynamoDB: Full access to your table
-- Lambda: Execute function permissions
 - Bedrock: Access to Claude 3.5 Sonnet model
-- IAM: Role management permissions
 
 ## 📊 Data Structure
 
@@ -133,31 +129,31 @@ Visit `http://localhost:5000` to access CVision.
 - **High Availability**: Built on AWS's reliable infrastructure
 - **Global Deployment**: Can be deployed in any AWS region
 
-## 🚀 Deployment to AWS
+## 🚀 Deployment Options
 
-### Option 1: EC2 Deployment
+### Option 1: Local Development
+
+```bash
+python app.py
+```
+
+### Option 2: EC2 Deployment
 
 1. Launch an EC2 instance
 2. Install Python and dependencies
 3. Configure security groups (port 5000)
-4. Run the application with Gunicorn:
+4. Run with Gunicorn:
 
 ```bash
 gunicorn -w 4 -b 0.0.0.0:5000 app:app
 ```
 
-### Option 2: AWS Elastic Beanstalk
+### Option 3: AWS Elastic Beanstalk
 
 1. Create Elastic Beanstalk application
 2. Upload your code as a ZIP file
 3. Configure environment variables
 4. Deploy and access via provided URL
-
-### Option 3: AWS Lambda + API Gateway
-
-1. Convert Flask app to Lambda-compatible format
-2. Use AWS SAM or Serverless Framework
-3. Deploy as serverless application
 
 ## 🧪 Testing
 
@@ -196,10 +192,10 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 ### Common Issues
 
-1. **Lambda timeout**: Increase timeout in Lambda configuration
-2. **Bedrock access denied**: Ensure proper IAM permissions
-3. **S3 upload fails**: Check bucket permissions and CORS settings
-4. **DynamoDB errors**: Verify table exists and has correct permissions
+1. **Bedrock access denied**: Ensure proper IAM permissions
+2. **S3 upload fails**: Check bucket permissions
+3. **DynamoDB errors**: Verify table exists and has correct permissions
+4. **Import errors**: Ensure all dependencies are installed
 
 ### Support
 
@@ -219,6 +215,8 @@ For issues and questions:
 - [ ] Integration with HR systems
 - [ ] Multi-language support
 - [ ] Advanced analytics and reporting
+- [ ] Docker containerization
+- [ ] Background job processing
 
 ---
 
